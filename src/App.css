@@ -154,3 +154,14 @@ body, .app-shell { background: var(--arcade-canvas); color: #1e1b24; font-family
   .question-layout { padding-top: 28px; }
   .answer-feedback { padding: 15px; }
 }
+.flashcard { min-height: 610px; }
+.flashcard h2 { margin: 28px auto 24px; }
+.flash-options { width: 100%; margin-bottom: 16px; }
+.flash-options button { min-height: 56px; }
+.flashcard .reveal-button { margin: 0 auto; min-width: 210px; }
+.flashcard .reveal-button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+@media (max-width: 680px) {
+  .flashcard { min-height: 0; }
+  .flashcard h2 { margin: 28px auto 22px; }
+  .flash-options button { min-height: 54px; }
+}

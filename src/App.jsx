@@ -35,6 +35,7 @@ function App() {
   const [timeLeft, setTimeLeft] = useState(15)
   const [answers, setAnswers] = useState([])
   const [flashAnswer, setFlashAnswer] = useState(false)
+  const [flashSelected, setFlashSelected] = useState(null)
   const [showFeedback, setShowFeedback] = useState(false)
   const [stopReason, setStopReason] = useState('')
   const audioContext = useRef(null)
@@ -175,6 +176,7 @@ function App() {
       setIndex(index + 1)
       setLearnIndex(index + 1)
       setFlashAnswer(false)
+      setFlashSelected(null)
     }
   }
 
@@ -183,6 +185,7 @@ function App() {
       setIndex(index - 1)
       setLearnIndex(index - 1)
       setFlashAnswer(false)
+      setFlashSelected(null)
     }
   }
 
@@ -293,13 +296,27 @@ function App() {
               <article className={`flashcard ${flashAnswer ? 'revealed' : ''}`}>
                 <div className="flashcard-top"><span>Pertanyaan {index + 1}</span><span>{current.category}</span></div>
                 <h2>{current.q}</h2>
-                {!flashAnswer ? (
-                  <button className="reveal-button" onClick={() => setFlashAnswer(true)}>Lihat Jawaban <Icon name="cards" /></button>
-                ) : (
-                  <div className="answer-panel">
-                    <div className="correct-answer"><Icon name="check" /><div><span>Jawaban benar</span><strong>{current.options[current.answer]}</strong></div></div>
-                    <div className="explanation"><span>Penjelasan</span><p>{current.explanation}</p></div>
+                <div className="options-list flash-options" role="group" aria-label="Pilihan jawaban flashcard">
+                  {current.options.map((option, optionIndex) => (
+                    <button
+                      key={option}
+                      disabled={flashAnswer}
+                      className={`${flashSelected === optionIndex ? 'selected' : ''} ${flashAnswer && optionIndex === current.answer ? 'correct-answer-option' : ''} ${flashAnswer && flashSelected === optionIndex && flashSelected !== current.answer ? 'wrong-answer-option' : ''}`}
+                      onClick={() => setFlashSelected(optionIndex)}
+                    >
+                      <span className="option-letter">{String.fromCharCode(65 + optionIndex)}</span>
+                      <span>{option}</span>
+                      <span className="option-check"><Icon name="check" size={16}/></span>
+                    </button>
+                  ))}
+                </div>
+                {flashAnswer ? (
+                  <div className={`answer-feedback ${flashSelected === current.answer ? 'is-correct' : 'is-wrong'}`} role="status" aria-live="polite">
+                    <div className="feedback-heading"><span>{flashSelected === current.answer ? '🎉 Jawaban kamu benar!' : '💡 Jawaban kamu belum tepat'}</span><strong>Jawaban benar: {current.options[current.answer]}</strong></div>
+                    <p>{current.explanation}</p>
                   </div>
+                ) : (
+                  <button className="reveal-button" disabled={flashSelected === null} onClick={() => setFlashAnswer(true)}>Periksa jawaban <Icon name="check" /></button>
                 )}
               </article>
               <button className="card-nav next" onClick={nextFlashcard} disabled={index === session.length - 1} aria-label="Kartu berikutnya"><Icon name="arrow" /></button>
