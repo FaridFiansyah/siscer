@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { extendedQuestions } from './extendedQuestions'
+import { jarkomdatQuestions } from './jarkomdatQuestions'
 import './App.css'
 
-const questions = extendedQuestions
+const questions = [...extendedQuestions, ...jarkomdatQuestions]
 const categoryCount = new Set(questions.map((question) => question.category)).size
 
 const Icon = ({ name, size = 20 }) => {
@@ -32,7 +33,6 @@ function App() {
   const [index, setIndex] = useState(0)
   const [learnIndex, setLearnIndex] = useState(0)
   const [selected, setSelected] = useState(null)
-  const [timeLeft, setTimeLeft] = useState(15)
   const [answers, setAnswers] = useState([])
   const [flashAnswer, setFlashAnswer] = useState(false)
   const [flashSelected, setFlashSelected] = useState(null)
@@ -50,15 +50,11 @@ function App() {
       setScreen('learn')
       return
     }
-    if (nextMode === 'quiz' && document.fullscreenEnabled) {
-      document.documentElement.requestFullscreen().catch(() => {})
-    }
     const pool = shuffle(questions)
     setSession(pool)
     setMode(nextMode)
     setIndex(0)
     setSelected(null)
-    setTimeLeft(15)
     setAnswers([])
     setFlashAnswer(false)
     setShowFeedback(false)
@@ -106,56 +102,7 @@ function App() {
     setIndex((old) => old + 1)
     setSelected(null)
     setShowFeedback(false)
-    setTimeLeft(15)
   }
-
-  useEffect(() => {
-    if (screen !== 'quiz' || showFeedback) return undefined
-
-    const advanceOnTimeout = () => {
-      setAnswers((old) => [...old, null])
-      if (index + 1 >= session.length) {
-        setScreen('result')
-        return
-      }
-      setIndex((oldIndex) => oldIndex + 1)
-      setSelected(null)
-      setShowFeedback(false)
-      setTimeLeft(15)
-    }
-
-    if (timeLeft <= 1) {
-      const timeout = window.setTimeout(advanceOnTimeout, 1000)
-      return () => window.clearTimeout(timeout)
-    }
-
-    const timer = window.setTimeout(() => setTimeLeft((value) => value - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [screen, timeLeft, index, session.length, showFeedback])
-
-  useEffect(() => {
-    if (screen !== 'quiz') return undefined
-    const stopQuiz = (reason) => {
-      setStopReason(reason)
-      setScreen('result')
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-    }
-    const handleVisibility = () => {
-      if (document.hidden) stopQuiz('Kuis dihentikan karena tab atau jendela kuis ditinggalkan.')
-    }
-    const handleFullscreen = () => {
-      if (!document.fullscreenElement && !document.hidden) {
-        stopQuiz('Kuis dihentikan karena mode layar penuh ditutup.')
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibility)
-    document.addEventListener('fullscreenchange', handleFullscreen)
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility)
-      document.removeEventListener('fullscreenchange', handleFullscreen)
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-    }
-  }, [screen])
 
   const score = useMemo(() => {
     if (!session.length) return 0
@@ -198,7 +145,7 @@ function App() {
         </button>
         <nav className="side-nav" aria-label="Navigasi utama">
           <button className={screen === 'home' ? 'active' : ''} onClick={goHome}><Icon name="grid" />Beranda</button>
-          <button className={screen === 'quiz' ? 'active' : ''} onClick={() => startSession('quiz')}><Icon name="clock" />Mode Ujian</button>
+          <button className={screen === 'quiz' ? 'active' : ''} onClick={() => startSession('quiz')}><Icon name="clock" />Mode Quiz</button>
           <button className={screen === 'learn' ? 'active' : ''} onClick={() => startSession('learn')}><Icon name="cards" />Belajar</button>
         </nav>
       </aside>
@@ -215,7 +162,7 @@ function App() {
 
             <section className="stats-grid" aria-label="Ringkasan belajar">
               <article><div className="stat-icon violet"><Icon name="cards" /></div><div><span>Bank soal</span><strong>{questions.length} soal</strong></div></article>
-              <article><div className="stat-icon coral"><Icon name="clock" /></div><div><span>Waktu per soal</span><strong>15 detik</strong></div></article>
+              <article><div className="stat-icon coral"><Icon name="clock" /></div><div><span>Batas waktu</span><strong>Tanpa batas</strong></div></article>
               <article><div className="stat-icon green"><Icon name="chart" /></div><div><span>Materi tersedia</span><strong>{categoryCount} kategori</strong></div></article>
             </section>
 
@@ -223,10 +170,10 @@ function App() {
               <div className="section-heading"><div><p className="eyebrow">Pilih cara belajar</p><h2>Mulai aktivitasmu</h2></div></div>
               <div className="mode-grid">
                 <article className="mode-card exam-card">
-                  <div className="mode-card-top"><div className="mode-icon"><Icon name="flag" size={24}/></div><span className="mode-label">Simulasi ujian</span></div>
+                  <div className="mode-card-top"><div className="mode-icon"><Icon name="flag" size={24}/></div><span className="mode-label">Belajar mandiri</span></div>
                   <h3>Mode Quiz</h3>
-                  <p>Uji kemampuanmu dengan timer dan hasil akhir. Jawaban tidak ditampilkan sebelum selesai.</p>
-                  <button className="primary-button" onClick={() => startSession('quiz')}>Mulai Ujian <Icon name="arrow" /></button>
+                  <p>Jawab soal dengan santai tanpa batas waktu. Lihat kunci dan penjelasan setiap kali memeriksa jawaban.</p>
+                  <button className="primary-button" onClick={() => startSession('quiz')}>Mulai Quiz <Icon name="arrow" /></button>
                 </article>
 
                 <article className="mode-card learn-card">
@@ -246,10 +193,7 @@ function App() {
             <header className="quiz-header">
               <button className="back-button" onClick={goHome}><Icon name="left" /> Keluar</button>
               <div className="quiz-progress-copy"><span>Soal {index + 1} dari {session.length}</span><strong>{current.category}</strong></div>
-              <div className={`timer ${timeLeft <= 10 ? 'urgent' : ''}`}>
-                <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/><circle className="timer-ring" cx="22" cy="22" r="19" style={{strokeDashoffset: 119.38 - (119.38 * timeLeft / 15)}}/></svg>
-                <span>{timeLeft}</span>
-              </div>
+              <span className="category-pill">Tanpa batas waktu</span>
             </header>
             <div className="progress-track"><div style={{width: `${((index + 1) / session.length) * 100}%`}} /></div>
 
@@ -274,9 +218,8 @@ function App() {
                 )}
               </div>
               <aside className="quiz-side">
-                <div className="time-card"><span>Sisa waktu</span><strong>{timeLeft} detik</strong><div className="time-bar"><i style={{width: `${(timeLeft / 15) * 100}%`}} /></div></div>
                 <button className="save-button" disabled={selected === null} onClick={showFeedback ? nextQuestion : submitAnswer}>{showFeedback ? (index + 1 === session.length ? 'Lihat hasil' : 'Soal berikutnya') : 'Periksa jawaban'} <Icon name="arrow" /></button>
-                <p className="no-back"><Icon name="bolt" size={15}/>{showFeedback ? 'Jawaban sudah dikunci' : 'Periksa jawaban untuk melihat pembahasan'}</p>
+                <p className="no-back"><Icon name="bolt" size={15}/>{showFeedback ? 'Penjelasan jawaban sudah ditampilkan' : 'Periksa jawaban untuk melihat pembahasan sebelum lanjut'}</p>
               </aside>
             </div>
           </section>
@@ -342,7 +285,7 @@ function App() {
                   </div>
                 </>
               )}
-              <div className="result-actions"><button className="secondary-button" onClick={goHome}>Kembali ke Beranda</button><button className="primary-button" onClick={() => startSession('quiz')}>Ulangi Ujian <Icon name="arrow" /></button></div>
+              <div className="result-actions"><button className="secondary-button" onClick={goHome}>Kembali ke Beranda</button><button className="primary-button" onClick={() => startSession('quiz')}>Ulangi Quiz <Icon name="arrow" /></button></div>
             </div>
           </section>
         )}
