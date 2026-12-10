@@ -1,9 +1,48 @@
 import { useMemo, useRef, useState } from 'react'
 import { extendedQuestions } from './extendedQuestions'
-import { jarkomdatQuestions } from './jarkomdatQuestions'
+import { jarkomdatPracticeQuestions } from './jarkomdatPracticeQuestions'
 import './App.css'
 
 const questions = extendedQuestions
+
+function shuffleWithSeed(items, seedText) {
+  let seed = 2166136261
+  for (const character of seedText) seed = Math.imul(seed ^ character.charCodeAt(0), 16777619)
+  const random = () => {
+    seed += 0x6D2B79F5
+    let value = seed
+    value = Math.imul(value ^ (value >>> 15), value | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
+  }
+  const shuffled = [...items]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(random() * (index + 1))
+    ;[shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]]
+  }
+  return shuffled
+}
+
+const jarkomdatChapters = Object.values(jarkomdatPracticeQuestions.reduce((chapters, question) => {
+  chapters[question.category] ??= { category: question.category, questions: [] }
+  chapters[question.category].questions.push(question)
+  return chapters
+}, {})).map((chapter) => ({
+  ...chapter,
+  questions: shuffleWithSeed(chapter.questions, `jarkomdat-${chapter.category}`),
+}))
+const jarkomdatBank = shuffleWithSeed(jarkomdatPracticeQuestions, 'jarkomdat-full-bank-v1')
+const chapterTitles = {
+  'IP ADDRESS': 'IP Address',
+  'OSPF ROUTING': 'OSPF Routing',
+  'IPv6 ADDRESSING': 'IPv6 Addressing',
+  ACL: 'ACL',
+  AAA: 'AAA',
+  'NETWORK SERVICES': 'Network Services',
+  NAT: 'NAT',
+  'WLAN BASICS': 'WLAN Basics',
+  'WLAN NETWORK ARCHITECTURE': 'WLAN Network Architecture',
+}
 
 const Icon = ({ name, size = 20 }) => {
   const paths = {
@@ -21,7 +60,12 @@ const Icon = ({ name, size = 20 }) => {
 }
 
 function shuffle(items) {
-  return [...items].sort(() => Math.random() - 0.5)
+  const shuffled = [...items]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1))
+    ;[shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]]
+  }
+  return shuffled
 }
 
 function App() {
@@ -42,16 +86,19 @@ function App() {
   const current = session[index]
 
   const startSession = (nextMode, bank = 'previous') => {
-    const bankQuestions = bank === 'jarkomdat' ? jarkomdatQuestions : questions
+    const chapter = bank.startsWith('chapter:')
+      ? jarkomdatChapters.find((item) => item.category === bank.slice('chapter:'.length))
+      : null
+    const bankQuestions = chapter ? chapter.questions : bank === 'jarkomdat' ? jarkomdatBank : questions
     setQuestionBank(bank)
     if (nextMode === 'learn') {
-      setSession(shuffle(bankQuestions))
+      setSession(bank === 'previous' ? shuffle(bankQuestions) : bankQuestions)
       setMode('learn')
       setIndex(learnIndex)
       setScreen('learn')
       return
     }
-    const pool = shuffle(bankQuestions)
+    const pool = bank === 'previous' ? shuffle(bankQuestions) : bankQuestions
     setSession(pool)
     setMode(nextMode)
     setIndex(0)
@@ -164,7 +211,7 @@ function App() {
             <section className="stats-grid" aria-label="Ringkasan belajar">
               <article><div className="stat-icon violet"><Icon name="cards" /></div><div><span>Quiz sebelumnya</span><strong>{questions.length} soal</strong></div></article>
               <article><div className="stat-icon coral"><Icon name="clock" /></div><div><span>Batas waktu</span><strong>Tanpa batas</strong></div></article>
-              <article><div className="stat-icon green"><Icon name="chart" /></div><div><span>Quiz Jarkomdat</span><strong>{jarkomdatQuestions.length} soal</strong></div></article>
+              <article><div className="stat-icon green"><Icon name="chart" /></div><div><span>Quiz Jarkomdat</span><strong>{jarkomdatBank.length} soal</strong></div></article>
             </section>
 
             <section className="mode-section">
@@ -180,9 +227,17 @@ function App() {
                 <article className="mode-card jarkomdat-card">
                   <div className="mode-card-top"><div className="mode-icon"><Icon name="chart" size={24}/></div><span className="mode-label">Jaringan data</span></div>
                   <h3>Quiz Jarkomdat</h3>
-                  <p>Latihan khusus Jaringan Komunikasi Data dengan pembahasan pada setiap soal.</p>
-                  <div className="learn-preview"><span>Termasuk</span><strong>{jarkomdatQuestions.length} soal &amp; penjelasan</strong></div>
+                  <p>Latihan Jaringan Komunikasi Data dari semua bab dalam satu urutan tetap, dengan pembahasan setiap soal.</p>
+                  <div className="learn-preview"><span>Termasuk</span><strong>{jarkomdatBank.length} soal dari 9 bab</strong></div>
                   <button className="primary-button" onClick={() => startSession('quiz', 'jarkomdat')}>Mulai Quiz Jarkomdat <Icon name="arrow" /></button>
+                </article>
+
+                <article className="mode-card learn-card">
+                  <div className="mode-card-top"><div className="mode-icon"><Icon name="grid" size={24}/></div><span className="mode-label">Pilih materi</span></div>
+                  <h3>Quiz Per Bab</h3>
+                  <p>Pilih satu dari sembilan bab Jarkomdat untuk berlatih khusus pada materi tersebut.</p>
+                  <div className="learn-preview"><span>Urutan soal</span><strong>Tetap untuk semua orang</strong></div>
+                  <button className="secondary-button" onClick={() => setScreen('chapters')}>Pilih Bab <Icon name="arrow" /></button>
                 </article>
 
                 <article className="mode-card learn-card">
@@ -195,6 +250,25 @@ function App() {
               </div>
             </section>
           </>
+        )}
+
+        {screen === 'chapters' && (
+          <section className="mode-section chapter-selection">
+            <header className="chapter-selection-header">
+              <button className="back-button" onClick={goHome}><Icon name="left" /> Kembali</button>
+              <div><p className="eyebrow">Quiz Jarkomdat</p><h2>Pilih bab</h2></div>
+            </header>
+            <div className="mode-grid chapter-grid">
+              {jarkomdatChapters.map((chapter) => (
+                <article className="mode-card learn-card chapter-mode-card" key={chapter.category}>
+                  <div className="mode-card-top"><div className="mode-icon"><Icon name="cards" size={24}/></div><span className="mode-label">{chapter.questions.length} soal</span></div>
+                  <h3>{chapterTitles[chapter.category] ?? chapter.category}</h3>
+                  <p>Kerjakan soal bab ini dengan urutan tetap dan lihat pembahasan sebelum lanjut.</p>
+                  <button className="secondary-button" onClick={() => startSession('quiz', `chapter:${chapter.category}`)}>Mulai Quiz <Icon name="arrow" /></button>
+                </article>
+              ))}
+            </div>
+          </section>
         )}
 
         {screen === 'quiz' && current && (
