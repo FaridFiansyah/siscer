@@ -3,8 +3,7 @@ import { extendedQuestions } from './extendedQuestions'
 import { jarkomdatQuestions } from './jarkomdatQuestions'
 import './App.css'
 
-const questions = [...extendedQuestions, ...jarkomdatQuestions]
-const categoryCount = new Set(questions.map((question) => question.category)).size
+const questions = extendedQuestions
 
 const Icon = ({ name, size = 20 }) => {
   const paths = {
@@ -29,7 +28,7 @@ function App() {
   const [screen, setScreen] = useState('home')
   const [mode, setMode] = useState('quiz')
   const [session, setSession] = useState([])
-  const [learnSession] = useState(() => shuffle(questions))
+  const [questionBank, setQuestionBank] = useState('previous')
   const [index, setIndex] = useState(0)
   const [learnIndex, setLearnIndex] = useState(0)
   const [selected, setSelected] = useState(null)
@@ -42,15 +41,17 @@ function App() {
 
   const current = session[index]
 
-  const startSession = (nextMode) => {
+  const startSession = (nextMode, bank = 'previous') => {
+    const bankQuestions = bank === 'jarkomdat' ? jarkomdatQuestions : questions
+    setQuestionBank(bank)
     if (nextMode === 'learn') {
-      setSession(learnSession)
+      setSession(shuffle(bankQuestions))
       setMode('learn')
       setIndex(learnIndex)
       setScreen('learn')
       return
     }
-    const pool = shuffle(questions)
+    const pool = shuffle(bankQuestions)
     setSession(pool)
     setMode(nextMode)
     setIndex(0)
@@ -161,9 +162,9 @@ function App() {
             </header>
 
             <section className="stats-grid" aria-label="Ringkasan belajar">
-              <article><div className="stat-icon violet"><Icon name="cards" /></div><div><span>Bank soal</span><strong>{questions.length} soal</strong></div></article>
+              <article><div className="stat-icon violet"><Icon name="cards" /></div><div><span>Quiz sebelumnya</span><strong>{questions.length} soal</strong></div></article>
               <article><div className="stat-icon coral"><Icon name="clock" /></div><div><span>Batas waktu</span><strong>Tanpa batas</strong></div></article>
-              <article><div className="stat-icon green"><Icon name="chart" /></div><div><span>Materi tersedia</span><strong>{categoryCount} kategori</strong></div></article>
+              <article><div className="stat-icon green"><Icon name="chart" /></div><div><span>Quiz Jarkomdat</span><strong>{jarkomdatQuestions.length} soal</strong></div></article>
             </section>
 
             <section className="mode-section">
@@ -171,9 +172,17 @@ function App() {
               <div className="mode-grid">
                 <article className="mode-card exam-card">
                   <div className="mode-card-top"><div className="mode-icon"><Icon name="flag" size={24}/></div><span className="mode-label">Belajar mandiri</span></div>
-                  <h3>Mode Quiz</h3>
+                  <h3>Quiz Sebelumnya</h3>
                   <p>Jawab soal dengan santai tanpa batas waktu. Lihat kunci dan penjelasan setiap kali memeriksa jawaban.</p>
                   <button className="primary-button" onClick={() => startSession('quiz')}>Mulai Quiz <Icon name="arrow" /></button>
+                </article>
+
+                <article className="mode-card jarkomdat-card">
+                  <div className="mode-card-top"><div className="mode-icon"><Icon name="chart" size={24}/></div><span className="mode-label">Jaringan data</span></div>
+                  <h3>Quiz Jarkomdat</h3>
+                  <p>Latihan khusus Jaringan Komunikasi Data dengan pembahasan pada setiap soal.</p>
+                  <div className="learn-preview"><span>Termasuk</span><strong>{jarkomdatQuestions.length} soal &amp; penjelasan</strong></div>
+                  <button className="primary-button" onClick={() => startSession('quiz', 'jarkomdat')}>Mulai Quiz Jarkomdat <Icon name="arrow" /></button>
                 </article>
 
                 <article className="mode-card learn-card">
@@ -181,7 +190,7 @@ function App() {
                   <h3>Mode Flashcard</h3>
                   <p>Pelajari satu soal sekaligus, lihat jawaban benar, lalu pahami penjelasannya.</p>
                   <div className="learn-preview"><span>Termasuk</span><strong>Jawaban & penjelasan</strong></div>
-                  <button className="secondary-button" onClick={() => startSession('learn')}>Mulai Belajar <Icon name="arrow" /></button>
+                  <button className="secondary-button" onClick={() => startSession('learn', 'previous')}>Mulai Belajar <Icon name="arrow" /></button>
                 </article>
               </div>
             </section>
@@ -271,7 +280,7 @@ function App() {
           <section className="result-view">
             <div className="result-card">
               <div className="confetti c1"></div><div className="confetti c2"></div><div className="confetti c3"></div>
-              <p className="eyebrow">Hasil simulasi</p>
+              <p className="eyebrow">Hasil quiz</p>
               {stopReason ? <div className="quiz-warning" role="alert">⚠️ {stopReason}</div> : null}
               <h2>{stopReason ? 'Sesi kuis berakhir' : scorePercent >= 75 ? 'Luar biasa!' : scorePercent >= 50 ? 'Usaha yang bagus!' : 'Terus semangat!'}</h2>
               {stopReason ? <p className="stopped-summary">Kuis berhenti di soal {index + 1} dari {session.length}.</p> : (
@@ -285,7 +294,7 @@ function App() {
                   </div>
                 </>
               )}
-              <div className="result-actions"><button className="secondary-button" onClick={goHome}>Kembali ke Beranda</button><button className="primary-button" onClick={() => startSession('quiz')}>Ulangi Quiz <Icon name="arrow" /></button></div>
+              <div className="result-actions"><button className="secondary-button" onClick={goHome}>Kembali ke Beranda</button><button className="primary-button" onClick={() => startSession('quiz', questionBank)}>Ulangi Quiz <Icon name="arrow" /></button></div>
             </div>
           </section>
         )}
